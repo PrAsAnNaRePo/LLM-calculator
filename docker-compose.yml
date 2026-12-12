@@ -1,0 +1,11 @@
+services:
+  vram-calculator:
+    build: .
+    image: llm-vram-calculator:latest
+    container_name: llm-vram-calculator
+    ports:
+      - "8765:8765"
+    restart: unless-stopped
+    # Optional: pin resources on shared hosts
+    # mem_limit: 256m
+    # cpus: 0.5

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vram-calculator"
+version = "1.0.0"
+description = "ApX-compatible LLM VRAM calculator (inference + fine-tuning)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+vram-calculator = "vram_calculator.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["vram_calculator*"]
+
+[tool.setuptools.package-data]
+vram_calculator = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

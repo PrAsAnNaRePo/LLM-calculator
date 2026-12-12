@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LLM Inference: VRAM &amp; Performance Calculator</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1>LLM Inference: VRAM &amp; Performance Calculator</h1>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="linkish" id="btnShare">Share This Config</button>
+    </div>
+  </header>
+
+  <main class="layout-3">
+    <!-- LEFT: model + hardware -->
+    <section class="panel col-left">
+      <div class="tabs">
+        <button class="tab active" data-mode="inference" id="tabInference">Inference</button>
+        <button class="tab" data-mode="finetuning" id="tabFinetune">Fine-tuning</button>
+      </div>
+
+      <div class="field">
+        <label for="modelSelect">Select Model <span class="req">*</span></label>
+        <select id="modelSelect"></select>
+      </div>
+
+      <div id="infQuantSection">
+        <div class="field">
+          <label for="quant">Inference Quantization</label>
+          <p class="hint">Precision for model weights during inference. Lower uses less VRAM but may affect quality.</p>
+          <select id="quant"></select>
+        </div>
+        <div class="field">
+          <label for="kvQuant">KV Cache Quantization</label>
+          <p class="hint">KV Cache precision. Lower values reduce VRAM, especially for long sequences.</p>
+          <select id="kvQuant"></select>
+        </div>
+      </div>
+
+      <div id="ftMethodSection" class="hidden">
+        <div class="field">
+          <label for="ftMethod">Fine-tuning method</label>
+          <select id="ftMethod">
+            <option value="full">Full fine-tuning</option>
+            <option value="lora" selected>LoRA</option>
+            <option value="qlora">QLoRA</option>
+          </select>
+        </div>
+        <div class="field" id="ftQuantWrap">
+          <label for="ftQuant">Base precision (full)</label>
+          <select id="ftQuant">
+            <option value="fp32">FP32</option>
+            <option value="fp16" selected>FP16</option>
+            <option value="bf16">BF16</option>
+            <option value="fp8">FP8</option>
+          </select>
+        </div>
+        <div class="row2">
+          <div class="field" id="loraRankWrap">
+            <label for="loraRank">LoRA rank</label>
+            <input type="number" id="loraRank" min="1" max="512" value="16" />
+          </div>
+          <div class="field">
+            <label for="gradAccum">Gradient accumulation</label>
+            <input type="number" id="gradAccum" min="1" max="1024" value="1" />
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="numSamples">Dataset samples</label>
+            <input type="number" id="numSamples" min="1" value="10000" />
+          </div>
+          <div class="field">
+            <label for="numEpochs">Epochs</label>
+            <input type="number" id="numEpochs" min="1" value="3" />
+          </div>
+        </div>
+        <div class="toggle-row"><span>Flash Attention</span><input type="checkbox" id="optFlash" checked /></div>
+        <div class="toggle-row"><span>Gradient checkpointing</span><input type="checkbox" id="optGradCkpt" checked /></div>
+        <div class="toggle-row"><span>8-bit optimizer</span><input type="checkbox" id="opt8bit" /></div>
+      </div>
+
+      <h2 class="section-title">Hardware Configuration</h2>
+      <div class="tabs tabs-sm">
+        <button type="button" class="tab active" id="tabSingle">Single Rig</button>
+        <button type="button" class="tab" id="tabCluster">Cluster</button>
+      </div>
+
+      <div class="field">
+        <label for="gpu">Device / GPU</label>
+        <p class="hint">Select your GPU or set custom VRAM</p>
+        <select id="gpu"></select>
+        <div class="device-stats" id="deviceStats" aria-live="polite"></div>
+      </div>
+      <div class="field hidden" id="customVramWrap">
+        <label for="customVram" id="customVramLabel">Custom VRAM (GB)</label>
+        <input type="number" id="customVram" min="1" max="1024" value="24" />
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="numGpusNum">Num GPUs</label>
+          <input type="number" class="val-input" id="numGpusNum" min="1" max="512" value="1" />
+        </div>
+        <p class="hint">Devices for parallel inference — type or drag</p>
+        <input type="range" id="numGpus" min="1" max="16" value="1" />
+      </div>
+
+      <div id="clusterOpts" class="hidden">
+        <div class="row2">
+          <div class="field">
+            <label for="numNodes">Num nodes</label>
+            <input type="number" id="numNodes" min="1" max="64" value="1" />
+          </div>
+          <div class="field">
+            <label for="gpusPerNode">GPUs / node</label>
+            <input type="number" id="gpusPerNode" min="1" max="16" value="1" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="interconnect">Interconnect</label>
+          <select id="interconnect">
+            <option value="pcie4">PCIe 4.0</option>
+            <option value="pcie5">PCIe 5.0</option>
+            <option value="nvlink_gen3">NVLink Gen3</option>
+            <option value="nvlink_gen4" selected>NVLink Gen4</option>
+            <option value="nvlink_gen5">NVLink Gen5</option>
+            <option value="nvlink_gen6">NVLink Gen6</option>
+            <option value="infiniband_hdr">InfiniBand HDR</option>
+            <option value="ethernet100g">Ethernet 100G</option>
+            <option value="ethernet200g">Ethernet 200G</option>
+            <option value="ethernet400g">Ethernet 400G</option>
+          </select>
+        </div>
+        <div class="field" id="parallelismWrap">
+          <label for="parallelism">Inference parallelism</label>
+          <select id="parallelism">
+            <option value="pipeline">Pipeline</option>
+            <option value="tensor">Tensor</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="button" class="btn-ghost" id="btnSaveSetup">Save setup</button>
+    </section>
+
+    <!-- CENTER: input parameters -->
+    <section class="panel col-mid">
+      <h2 class="section-title">Input Parameters</h2>
+
+      <div class="field" id="batchField">
+        <div class="label-row">
+          <label for="batchNum">Batch Size</label>
+          <label class="log-toggle"><input type="checkbox" id="batchLog" /> Log Scale</label>
+          <input type="number" class="val-input" id="batchNum" min="1" max="4096" value="1" />
+        </div>
+        <p class="hint">Inputs processed simultaneously per step — type any value or use the slider</p>
+        <input type="range" id="batch" min="0" max="7" value="0" step="1" />
+        <div class="tick-row" id="batchTicks"></div>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="seqNum">Sequence Length</label>
+          <input type="number" class="val-input val-input-wide" id="seqNum" min="1" max="1048576" value="1024" step="1" />
+        </div>
+        <p class="hint">Max tokens per input — type any length (e.g. 3072) or drag the slider</p>
+        <input type="range" id="seq" min="0" max="10" value="2" step="1" />
+        <div class="tick-row" id="seqTicks"></div>
+      </div>
+
+      <div class="field" id="usersField">
+        <div class="label-row">
+          <label for="usersNum">Concurrent Users</label>
+          <label class="log-toggle"><input type="checkbox" id="usersLog" /> Log Scale</label>
+          <input type="number" class="val-input" id="usersNum" min="1" max="100000" value="1" />
+        </div>
+        <p class="hint">Users running inference simultaneously — type or drag</p>
+        <input type="range" id="users" min="0" max="7" value="0" step="1" />
+        <div class="tick-row" id="usersTicks"></div>
+      </div>
+
+      <div class="check-card">
+        <label class="check-line">
+          <input type="checkbox" id="offload" />
+          <span>Enable Offloading to CPU/RAM or NVMe</span>
+        </label>
+        <div id="offloadOpts" class="hidden offload-inner">
+          <div class="row2">
+            <div class="field">
+              <label for="offloadTarget">Offload target</label>
+              <select id="offloadTarget">
+                <option value="cpu_ram">CPU RAM</option>
+                <option value="nvme">NVMe</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="offloadPct">% layers offload</label>
+              <input type="number" id="offloadPct" min="0" max="100" value="25" />
+            </div>
+          </div>
+          <label class="check-line"><input type="checkbox" id="offloadKv" /> Offload KV cache</label>
+        </div>
+      </div>
+
+      <details class="advanced" id="advDetails">
+        <summary>Advanced — caching &amp; batching</summary>
+        <div id="prefixRow">
+          <label class="check-line"><input type="checkbox" id="prefixCache" /> Prefix caching</label>
+          <div class="field">
+            <label for="prefixRatio">Shared prefix ratio</label>
+            <input type="number" id="prefixRatio" min="0" max="1" step="0.05" value="0.5" />
+          </div>
+          <label class="check-line"><input type="checkbox" id="contBatch" /> Continuous batching</label>
+        </div>
+      </details>
+    </section>
+
+    <!-- RIGHT: results -->
+    <section class="panel col-right" id="resultsPanel">
+      <div class="results-head">
+        <h2>Performance &amp; Memory Results</h2>
+        <button type="button" class="icon-btn" id="btnExport" title="Export JSON">↓</button>
+      </div>
+
+      <div class="gauge-wrap">
+        <svg class="gauge" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="gauge-bg" cx="60" cy="60" r="52" />
+          <circle class="gauge-fg" id="gaugeArc" cx="60" cy="60" r="52" />
+        </svg>
+        <div class="gauge-center">
+          <div class="gauge-pct" id="vramPct">—</div>
+          <div class="gauge-sub">VRAM</div>
+        </div>
+      </div>
+
+      <div class="status-pill status-okay" id="statusPill">—</div>
+      <div class="usage-line"><strong id="vramUsed">—</strong> of <strong id="vramTotal">—</strong> VRAM</div>
+      <div class="usage-sub" id="vramCapacityNote"></div>
+
+      <div class="result-tabs">
+        <button type="button" class="rtab active" data-tab="perf">Performance</button>
+        <button type="button" class="rtab" data-tab="energy">Energy &amp; Cost</button>
+      </div>
+
+      <div id="tabPerf" class="rtab-panel">
+        <div class="metric"><span>Generation Speed</span><strong id="statTps">—</strong></div>
+        <div class="metric" id="perUserRow"><span>Per-user Speed</span><strong id="statPerUser">—</strong></div>
+        <div class="metric"><span>Time to First Token</span><strong id="statTtft">—</strong></div>
+        <div class="metric"><span>Total Throughput</span><strong id="statThru">—</strong></div>
+        <p class="profile-line" id="profileLine">Profile: —</p>
+        <p class="profile-line" id="concurrencyNote"></p>
+      </div>
+      <div id="tabEnergy" class="rtab-panel hidden">
+        <div class="metric"><span>Power draw</span><strong id="statPower">—</strong></div>
+        <div class="metric"><span>Cloud cost</span><strong id="statCost2">—</strong></div>
+        <div class="metric"><span>System RAM est.</span><strong id="statRam">—</strong></div>
+        <div class="metric"><span>Offloaded</span><strong id="statOff">—</strong></div>
+      </div>
+
+      <div class="model-card">
+        <div class="model-card-title" id="resultModelName">—</div>
+        <div class="chips" id="archChips"></div>
+        <a class="spec-link" id="specLink" href="#" target="_blank" rel="noopener">View Model Specifications &amp; Architecture</a>
+      </div>
+
+      <h3 class="subh">Memory Allocation</h3>
+      <div class="breakdown" id="breakdown"></div>
+    </section>
+  </main>
+
+  <!-- Full-width inference simulator (play to start — never auto-runs) -->
+  <section class="panel sim-panel" id="simPanel">
+    <div class="sim-head">
+      <div>
+        <h2 class="sim-title">Inference Simulation</h2>
+        <p class="sim-meta" id="simMeta">Select a model and hardware configuration</p>
+        <p class="sim-meta" id="simSeqMeta"></p>
+        <label class="sim-ttft-check">
+          <input type="checkbox" id="simTtft" checked />
+          <span id="simTtftLabel">Simulate TTFT</span>
+        </label>
+      </div>
+      <div class="sim-actions">
+        <button type="button" class="sim-btn" id="btnSimPlay" title="Play">▶</button>
+        <button type="button" class="sim-btn" id="btnSimReset" title="Reset">↻</button>
+      </div>
+    </div>
+    <div class="sim-box" id="simBox">Press play to start inference</div>
+  </section>
+
+  <script src="/app.js"></script>
+</body>
+</html>
